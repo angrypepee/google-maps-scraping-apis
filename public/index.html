@@ -1,0 +1,697 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Maps Scraper Console</title>
+  <script>
+    (function () {
+      try {
+        var saved = localStorage.getItem('gm_theme');
+        var theme = saved === 'dark' || saved === 'light'
+          ? saved
+          : (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+        document.documentElement.setAttribute('data-theme', theme);
+      } catch (e) {}
+    })();
+  </script>
+  <link rel="stylesheet" href="/vendor/leaflet/leaflet.css" />
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <!-- Redesigned Split-Screen Google Console Sign-In -->
+  <div id="authScreen" class="auth-screen hidden">
+    <div class="auth-split">
+      <!-- Left Visual Hero Showcase -->
+      <section class="auth-hero-pane" aria-label="Workspace overview">
+        <img
+          src="/assets/login-hero.jpg"
+          alt="Geospatial map intelligence illustration"
+          class="auth-hero-img"
+        />
+        <div class="auth-hero-overlay">
+          <div class="auth-hero-top">
+            <div class="hero-brand-pill">
+              <svg class="product-logo" viewBox="0 0 24 24" aria-hidden="true">
+                <path fill="#60a5fa" d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5a2.5 2.5 0 1 1 0-5 2.5 2.5 0 0 1 0 5z"/>
+              </svg>
+              <span>Maps Scraper Console</span>
+            </div>
+          </div>
+
+          <div class="auth-hero-bottom">
+            <h2>Local Maps Intelligence,<br />Built for Speed.</h2>
+            <p class="auth-hero-desc">
+              Extract local leads &amp; reviews, analyze regional demographics, and overlay every scrape on one interactive map — all running locally.
+            </p>
+            <div class="auth-feature-pills">
+              <span class="auth-feature-pill">📍 Target Area Map</span>
+              <span class="auth-feature-pill">📊 Area Stats &amp; AI</span>
+              <span class="auth-feature-pill">🛡 RBAC Access</span>
+            </div>
+            <div class="auth-hero-credit">Created by <strong>Daniel</strong></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Right Sign-In Form Pane -->
+      <section class="auth-form-pane">
+        <div class="auth-form-topbar">
+          <button type="button" class="btn btn-outlined btn-sm theme-toggle-btn" id="authThemeToggleBtn" aria-label="Toggle dark and light theme" title="Switch theme">
+            <span class="theme-icon" aria-hidden="true">🌙</span>
+            <span class="theme-label">Dark</span>
+          </button>
+        </div>
+
+        <div class="auth-form-center">
+          <div class="auth-card">
+            <div class="auth-brand">
+              <div class="auth-logo-badge">
+                <svg class="product-logo" viewBox="0 0 24 24" aria-hidden="true">
+                  <path fill="#1a73e8" d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5a2.5 2.5 0 1 1 0-5 2.5 2.5 0 0 1 0 5z"/>
+                </svg>
+              </div>
+              <div>
+                <h1>Welcome back</h1>
+                <p class="auth-subtitle">Sign in to continue to Maps Scraper Console</p>
+              </div>
+            </div>
+
+            <form id="loginForm" class="auth-form">
+              <div class="field-group">
+                <label for="loginUsername">Username</label>
+                <input id="loginUsername" type="text" required autocomplete="username" placeholder="Enter your username" />
+              </div>
+
+              <div class="field-group">
+                <label for="loginPassword">Password</label>
+                <div class="password-input-wrap">
+                  <input id="loginPassword" type="password" required autocomplete="current-password" placeholder="Enter your password" />
+                  <button type="button" class="pw-toggle-btn" id="toggleLoginPwBtn" aria-label="Show password" title="Show password">
+                    Show
+                  </button>
+                </div>
+              </div>
+
+              <div id="loginError" class="auth-error hidden" role="alert"></div>
+
+              <button type="submit" class="btn btn-primary btn-full auth-submit-btn" id="loginSubmitBtn">
+                Sign In
+              </button>
+            </form>
+
+            <div class="auth-footer-credit">
+              Created by <strong>Daniel</strong> · Local Workspace
+            </div>
+          </div>
+        </div>
+      </section>
+    </div>
+  </div>
+
+  <div class="console-app hidden" id="consoleApp">
+    <!-- Top Google Console Bar -->
+    <header class="console-topbar">
+      <div class="topbar-left">
+        <div class="product-brand">
+          <svg class="product-logo" viewBox="0 0 24 24" aria-hidden="true">
+            <path fill="#1a73e8" d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5a2.5 2.5 0 1 1 0-5 2.5 2.5 0 0 1 0 5z"/>
+          </svg>
+          <span class="product-name">Maps Scraper</span>
+          <span class="product-env">Console</span>
+        </div>
+        <span class="topbar-divider" aria-hidden="true"></span>
+        <span class="workspace-chip">local-workspace</span>
+      </div>
+
+      <div class="topbar-right">
+        <div class="status-pill" id="chromeStatus" aria-live="polite">
+          <span class="dot"></span>
+          <span>Checking Chrome...</span>
+        </div>
+        <button type="button" class="btn btn-outlined btn-sm" id="refreshRunsBtn" title="Sync output files to local database">
+          Sync DB
+        </button>
+        <button type="button" class="btn btn-outlined btn-sm theme-toggle-btn" id="themeToggleBtn" aria-label="Toggle dark and light theme" title="Switch theme">
+          <span class="theme-icon" aria-hidden="true">🌙</span>
+          <span class="theme-label">Dark</span>
+        </button>
+        <span class="topbar-divider" aria-hidden="true"></span>
+        <div class="user-menu">
+          <span class="user-name" id="currentUserName">—</span>
+          <span class="role-badge" id="currentUserRole">VIEWER</span>
+          <button type="button" class="btn btn-text btn-sm" id="logoutBtn">Sign Out</button>
+        </div>
+      </div>
+    </header>
+
+    <!-- Full-width Console Body: Left Nav + Dedicated Active View -->
+    <div class="console-body">
+      <aside class="console-sidebar" aria-label="Primary navigation">
+        <div class="nav-section" id="navScraperSection">
+          <div class="nav-section-title">Scraper</div>
+          <button type="button" class="nav-item" data-mode="places" id="tabPlaces" aria-selected="false">
+            <span class="nav-icon" aria-hidden="true">⌕</span>
+            <span>Places &amp; Leads</span>
+          </button>
+          <button type="button" class="nav-item" data-mode="reviews" id="tabReviews" aria-selected="false">
+            <span class="nav-icon" aria-hidden="true">★</span>
+            <span>Place Reviews</span>
+          </button>
+        </div>
+
+        <div class="nav-section hidden" id="navAdminSection">
+          <div class="nav-section-title">Administration</div>
+          <button type="button" class="nav-item" id="tabUsers" aria-selected="false">
+            <span class="nav-icon" aria-hidden="true">🛡</span>
+            <span>IAM &amp; Users</span>
+          </button>
+        </div>
+
+        <div class="nav-section">
+          <div class="nav-section-header">
+            <span class="nav-section-title">Database &amp; History</span>
+            <div class="mini-tabs" role="tablist" aria-label="Library view">
+              <button type="button" class="mini-tab active" id="sidebarTabCategories" aria-selected="true">Categories</button>
+              <button type="button" class="mini-tab" id="sidebarTabRuns" aria-selected="false">History</button>
+            </div>
+          </div>
+
+          <div id="categoriesPane" class="sidebar-pane">
+            <button type="button" class="nav-item all-db-nav" id="openAllSavedBtn">
+              <span class="nav-item-text">
+                <span class="nav-label">All Saved Places</span>
+                <span class="nav-sub" id="dbSummaryMeta">Loading database...</span>
+              </span>
+              <span class="count-pill" id="dbTotalBadge">0</span>
+            </button>
+
+            <div class="nav-subsection-title">Auto Groups</div>
+            <div id="groupsList" class="group-list"></div>
+
+            <div class="nav-subsection-title">Auto Categories</div>
+            <div id="categoriesList" class="nav-scroll-list">
+              <p class="empty-hint">No categories yet.</p>
+            </div>
+          </div>
+
+          <div id="runsPane" class="sidebar-pane hidden">
+            <div class="history-toolbar">
+              <button type="button" class="btn btn-primary btn-sm history-overlay-btn" id="overlayAllRunsBtn">
+                🗺️ Overlay All on Map
+              </button>
+              <button type="button" class="btn btn-text btn-sm" id="clearOverlayRunsBtn">Clear</button>
+            </div>
+            <p class="history-hint">Check multiple scrape runs below to stack them together on one map.</p>
+            <div id="runsList" class="nav-scroll-list runs-tall">
+              <p class="empty-hint">No saved runs yet.</p>
+            </div>
+          </div>
+        </div>
+      </aside>
+
+      <main class="console-main">
+        <!-- ==================== VIEW 1: SCRAPER ==================== -->
+        <div id="viewScraper" class="workspace-view">
+          <div class="page-header">
+            <div>
+              <h1 id="runnerPanelTitle">New Places &amp; Leads Scrape</h1>
+              <p class="page-subtitle">Configure your search query, optional target location on the map, and run locally.</p>
+            </div>
+            <div class="page-actions">
+              <span id="jobStateBadge" class="status-badge">Idle</span>
+              <button type="button" class="btn btn-outlined btn-sm" id="openHistoryQuickBtn">
+                Scrape History
+              </button>
+              <button type="button" class="btn btn-outlined btn-sm" id="goToExplorerBtn">
+                Browse Saved Data →
+              </button>
+            </div>
+          </div>
+
+          <section class="panel runner-panel">
+            <form id="placesForm" class="scrape-form places-split-form">
+              <div class="runner-form-col">
+                <div class="field-group">
+                  <label for="queryInput">Search query</label>
+                  <input
+                    id="queryInput"
+                    name="query"
+                    type="text"
+                    required
+                    placeholder="e.g., dentists in Austin TX, pemotongan ayam, coffee shops"
+                    autocomplete="off"
+                  />
+                </div>
+
+                <div class="runner-row-2">
+                  <div class="field-group">
+                    <label for="maxResultsInput">Max places</label>
+                    <input id="maxResultsInput" name="maxResults" type="number" min="1" max="200" value="15" />
+                  </div>
+
+                  <div class="field-group">
+                    <label for="locationZoomSelect">Search radius</label>
+                    <select id="locationZoomSelect" aria-label="Search area radius">
+                      <option value="15">~2 km (15z)</option>
+                      <option value="14" selected>~5 km (14z)</option>
+                      <option value="13">~10 km (13z)</option>
+                      <option value="12">~20 km (12z)</option>
+                    </select>
+                  </div>
+                </div>
+
+                <div class="form-options-col">
+                  <label class="checkbox-field">
+                    <input id="skipExistingCheckbox" type="checkbox" checked />
+                    <span>Fast mode: reuse cached data &amp; skip your duplicates</span>
+                  </label>
+                  <label class="checkbox-field">
+                    <input id="compareUpdatesCheckbox" type="checkbox" />
+                    <span>Compare &amp; refresh existing data (detect updates vs old data)</span>
+                  </label>
+                  <label class="checkbox-field">
+                    <input id="placesHeadless" type="checkbox" checked />
+                    <span>Run headless (background)</span>
+                  </label>
+                </div>
+
+                <div class="location-controls-box">
+                  <div class="location-controls-header">
+                    <span class="location-bar-label">Target Location</span>
+                    <div class="location-btn-group">
+                      <button type="button" class="btn btn-outlined btn-sm" id="locateMeBtn">
+                        ◎ Locate Me
+                      </button>
+                      <button type="button" class="btn btn-text btn-sm hidden" id="clearLocationBtn">Clear</button>
+                    </div>
+                  </div>
+
+                  <div id="selectedLocationEmpty" class="selected-location-empty">
+                    <span id="locationStatusHint">Click anywhere on the map to pin a target area, or click <strong>Locate Me</strong>.</span>
+                  </div>
+
+                  <div id="selectedLocationInfo" class="selected-location-card hidden" aria-live="polite">
+                    <div class="selected-location-main">
+                      <span class="location-source-badge" id="selectedLocationSource">Selected on Map</span>
+                      <div class="selected-location-text">
+                        <strong id="selectedLocationLabel">Detecting location...</strong>
+                        <span id="selectedLocationAddress" class="selected-location-address"></span>
+                      </div>
+                    </div>
+                    <div class="selected-location-meta">
+                      <span class="coord-chip" id="selectedLocationCoords">0.00000, 0.00000</span>
+                      <span class="coord-chip" id="selectedLocationRadius">~5 km (14z)</span>
+                    </div>
+                  </div>
+                </div>
+
+                <div class="runner-submit-row">
+                  <button type="submit" class="btn btn-primary btn-full" id="startPlacesBtn">Run Scrape</button>
+                  <button type="button" class="btn btn-danger hidden" id="stopPlacesBtn">Stop</button>
+                </div>
+              </div>
+
+              <div class="runner-map-col" id="locationPickerPanel">
+                <div class="location-picker-header">
+                  <div class="picker-header-left">
+                    <strong>Target Area Map</strong>
+                    <span class="map-legend">
+                      <span class="legend-dot user-loc"></span> Your Location
+                      <span class="legend-dot target-pin"></span> Selected Point
+                    </span>
+                  </div>
+                  <span class="picker-tip">Click map or drag pin</span>
+                </div>
+                <div class="picker-instructions" aria-label="Cara memilih lokasi">
+                  <span class="step-item"><span class="step-num">1</span> Klik <strong>◎ Locate Me</strong> atau klik langsung titik pada peta</span>
+                  <span class="step-item"><span class="step-num">2</span> Geser <strong>pin merah</strong> untuk menyesuaikan titik pusat</span>
+                  <span class="step-item"><span class="step-num">3</span> Pilih <strong>Search radius</strong> — statistik wilayah otomatis dimuat</span>
+                </div>
+                <div id="locationPickerMap" class="location-picker-map" aria-label="Interactive map to select target scraping location"></div>
+              </div>
+            </form>
+
+            <form id="reviewsForm" class="scrape-form hidden">
+              <div class="form-grid">
+                <div class="field-group field-grow">
+                  <label for="placeUrlInput">Google Maps Place URL</label>
+                  <input
+                    id="placeUrlInput"
+                    name="placeUrl"
+                    type="url"
+                    required
+                    placeholder="https://www.google.com/maps/place/..."
+                    autocomplete="off"
+                  />
+                </div>
+
+                <div class="field-group field-compact">
+                  <label for="maxReviewsInput">Max reviews</label>
+                  <input id="maxReviewsInput" name="maxReviews" type="number" min="1" max="300" value="30" />
+                </div>
+
+                <div class="field-group field-medium">
+                  <label for="sortBySelect">Sort by</label>
+                  <select id="sortBySelect" name="sortBy">
+                    <option value="newest">Newest</option>
+                    <option value="relevant">Most relevant</option>
+                    <option value="highest">Highest rating</option>
+                    <option value="lowest">Lowest rating</option>
+                  </select>
+                </div>
+
+                <div class="form-actions-inline">
+                  <button type="submit" class="btn btn-primary" id="startReviewsBtn">Scrape Reviews</button>
+                  <button type="button" class="btn btn-danger hidden" id="stopReviewsBtn">Stop</button>
+                </div>
+              </div>
+
+              <div class="form-options-row">
+                <label class="checkbox-field">
+                  <input id="reviewsHeadless" type="checkbox" checked />
+                  <span>Run headless (background)</span>
+                </label>
+              </div>
+            </form>
+          </section>
+
+          <section class="panel area-stats-panel" id="areaStatsPanel">
+            <div class="panel-header">
+              <div class="panel-title-group">
+                <h2>Statistik &amp; Analisis Wilayah</h2>
+                <span id="areaStatsStatusBadge" class="status-badge">Pilih lokasi di peta</span>
+              </div>
+              <div class="panel-header-actions">
+                <select id="savedAreaStatsSelect" class="saved-stats-select" aria-label="Riwayat statistik wilayah tersimpan">
+                  <option value="">Riwayat Statistik Tersimpan (0)</option>
+                </select>
+                <button type="button" class="btn btn-outlined btn-sm hidden" id="refreshAreaStatsBtn">
+                  ↻ Refresh Statistik
+                </button>
+              </div>
+            </div>
+
+            <div id="areaStatsEmpty" class="area-stats-empty">
+              Pilih titik lokasi pada <strong>Target Area Map</strong> di atas (atau klik <strong>Locate Me</strong>) untuk melihat <strong>Total Penduduk</strong>, <strong>PDB/PDRB Daerah</strong>, <strong>Jumlah Kampus &amp; Hunian</strong>, serta <strong>Narasi Analisis AI</strong> — hasilnya otomatis tersimpan di database lokal.
+            </div>
+
+            <div id="areaStatsBody" class="area-stats-body hidden">
+              <div class="area-stats-grid">
+                <div class="stat-detail-card">
+                  <span class="stat-detail-label">1. Total Penduduk</span>
+                  <strong class="stat-detail-value" id="areaStatPopValue">—</strong>
+                  <span class="stat-detail-sub" id="areaStatPopMeta">—</span>
+                </div>
+                <div class="stat-detail-card">
+                  <span class="stat-detail-label">2. PDB / PDRB Daerah</span>
+                  <strong class="stat-detail-value" id="areaStatGdpValue">—</strong>
+                  <span class="stat-detail-sub" id="areaStatGdpMeta">—</span>
+                </div>
+                <div class="stat-detail-card">
+                  <span class="stat-detail-label">3a. Jumlah Kampus</span>
+                  <strong class="stat-detail-value" id="areaStatCampusValue">—</strong>
+                  <span class="stat-detail-sub" id="areaStatCampusMeta">—</span>
+                </div>
+                <div class="stat-detail-card">
+                  <span class="stat-detail-label">3b. Jumlah Hunian</span>
+                  <strong class="stat-detail-value" id="areaStatHousingValue">—</strong>
+                  <span class="stat-detail-sub" id="areaStatHousingMeta">—</span>
+                </div>
+              </div>
+
+              <div class="narrative-card">
+                <div class="narrative-header">
+                  <strong>4. Narasi Analisis Lokasi</strong>
+                  <span id="areaNarrativeProvider" class="status-badge">AI</span>
+                </div>
+                <p id="areaNarrativeText" class="narrative-text">—</p>
+              </div>
+
+              <div class="sources-row">
+                <span class="sources-label">Sumber Data:</span>
+                <div id="areaSourcesList" class="sources-list"></div>
+              </div>
+            </div>
+          </section>
+
+          <section class="panel console-panel">
+            <div class="panel-header">
+              <div class="panel-title-group">
+                <h2>Live Console Output</h2>
+                <span class="live-count-hint" id="liveScrapeCountHint"></span>
+              </div>
+              <div class="panel-header-actions">
+                <button type="button" class="btn btn-outlined btn-sm hidden" id="viewLiveResultsBtn">
+                  View Results &amp; Map →
+                </button>
+              </div>
+            </div>
+            <div class="console-log-drawer" id="logDrawer">
+              <pre id="logOutput" class="log-output log-output-tall">Ready. Enter a search query above or select a saved category from the left sidebar.</pre>
+            </div>
+          </section>
+        </div>
+
+        <!-- ==================== VIEW 2: DATA EXPLORER & FILTER ==================== -->
+        <div id="viewExplorer" class="workspace-view hidden">
+          <div class="page-header">
+            <div>
+              <h1 id="resultsTitle">Saved Database</h1>
+              <p class="page-subtitle" id="resultsSubtitle">Filter, inspect on map, or export your scraped records.</p>
+            </div>
+            <div class="page-actions">
+              <button type="button" class="btn btn-primary btn-sm" id="newScrapeBtn">+ New Scrape</button>
+              <button type="button" class="btn btn-outlined btn-sm" id="exportCsvBtn" disabled>Export CSV</button>
+              <button type="button" class="btn btn-outlined btn-sm" id="exportJsonBtn" disabled>Export JSON</button>
+            </div>
+          </div>
+
+          <!-- KPI Summary Strip -->
+          <section class="metrics-strip" id="statsGrid" aria-label="Dataset summary">
+            <div class="metric-card">
+              <span class="metric-label">Total Records</span>
+              <strong class="metric-value" id="statTotal">0</strong>
+            </div>
+            <div class="metric-card">
+              <span class="metric-label">Average Rating</span>
+              <strong class="metric-value" id="statRating">—</strong>
+            </div>
+            <div class="metric-card">
+              <span class="metric-label" id="statThirdLabel">No Website</span>
+              <strong class="metric-value metric-warn" id="statThirdValue">0</strong>
+            </div>
+            <div class="metric-card">
+              <span class="metric-label" id="statFourthLabel">With Phone</span>
+              <strong class="metric-value metric-ok" id="statFourthValue">0</strong>
+            </div>
+          </section>
+
+          <!-- Unified Filter Bar + Display Mode Switcher -->
+          <section class="panel filter-panel" id="filterBar">
+            <div class="filter-bar-inner">
+              <div class="filter-inputs">
+                <div class="search-box">
+                  <span class="search-icon" aria-hidden="true">⌕</span>
+                  <input
+                    type="search"
+                    id="tableSearchInput"
+                    placeholder="Filter by business name, category, address, phone, or query..."
+                    aria-label="Filter results"
+                  />
+                </div>
+                <select id="categoryFilterSelect" aria-label="Filter by category">
+                  <option value="">All Categories</option>
+                </select>
+              </div>
+
+              <div class="filter-controls-right">
+                <div class="chip-group" id="filterChips">
+                  <button type="button" class="chip active" data-filter="all">All</button>
+                  <button type="button" class="chip" data-filter="no-website">No Website</button>
+                  <button type="button" class="chip" data-filter="low-rating">Rating &lt; 4.0</button>
+                  <button type="button" class="chip" data-filter="has-phone">Has Phone</button>
+                </div>
+
+                <div class="segmented-control" id="displayModeSwitch" role="tablist" aria-label="Display mode">
+                  <button type="button" class="seg-btn active" data-display="table" id="modeTableBtn" aria-selected="true">Table</button>
+                  <button type="button" class="seg-btn" data-display="map" id="modeMapBtn" aria-selected="false">Map</button>
+                  <button type="button" class="seg-btn" data-display="split" id="modeSplitBtn" aria-selected="false">Split</button>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <!-- Results Content Area (switches cleanly between Table, Map, or Side-by-Side Split) -->
+          <div id="explorerContent" class="explorer-content mode-table">
+            <section id="mapSection" class="panel map-section hidden">
+              <div class="panel-header">
+                <div class="panel-title-group">
+                  <h2>Location Map Preview</h2>
+                  <span id="mapCountBadge" class="count-pill">0 pinned</span>
+                  <span class="map-legend" id="mapLegend">
+                    <span class="legend-dot primary"></span> Has website
+                    <span class="legend-dot warn"></span> No website
+                    <span class="legend-dot user-loc"></span> Your Location
+                  </span>
+                </div>
+                <div class="map-actions">
+                  <button type="button" class="btn btn-outlined btn-sm" id="showMyLocationOnMapBtn">◎ My Location</button>
+                  <button type="button" class="btn btn-outlined btn-sm" id="fitMapBtn">Fit All Pins</button>
+                </div>
+              </div>
+              <div id="overlayLegendBar" class="overlay-legend-bar hidden"></div>
+              <div id="resultsMap" class="results-map" aria-label="Interactive map preview of scraped locations"></div>
+            </section>
+
+            <section id="tableSection" class="panel table-panel">
+              <div class="table-wrap">
+                <table class="data-table">
+                  <thead id="tableHead"></thead>
+                  <tbody id="tableBody">
+                    <tr>
+                      <td class="empty-cell" colspan="8">No data yet. Start a scrape or select a saved category.</td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+            </section>
+          </div>
+        </div>
+        <!-- ==================== VIEW 3: IAM, USERS & ROLES (RBAC) ==================== -->
+        <div id="viewUsers" class="workspace-view hidden">
+          <div class="page-header">
+            <div>
+              <h1>IAM, Users &amp; Roles (RBAC)</h1>
+              <p class="page-subtitle">Manage accounts, create custom roles, and configure per-role permissions &amp; usage limits.</p>
+            </div>
+            <div class="page-actions">
+              <div class="segmented-control" id="iamSubTabs" role="tablist" aria-label="IAM sections">
+                <button type="button" class="seg-btn active" data-iam-tab="users" id="iamTabUsers" aria-selected="true">Users</button>
+                <button type="button" class="seg-btn" data-iam-tab="roles" id="iamTabRoles" aria-selected="false">Roles &amp; Limits</button>
+              </div>
+            </div>
+          </div>
+
+          <div id="userFormFeedback" class="form-feedback hidden"></div>
+
+          <!-- IAM SUB-TAB 1: USERS -->
+          <div id="iamUsersPane" class="iam-pane">
+            <section class="panel">
+              <div class="panel-header">
+                <h2>Add User / Share Access</h2>
+              </div>
+              <form id="createUserForm" class="scrape-form">
+                <div class="form-grid">
+                  <div class="field-group field-medium">
+                    <label for="newUserUsername">Username</label>
+                    <input id="newUserUsername" type="text" required placeholder="e.g., budi" autocomplete="off" />
+                  </div>
+                  <div class="field-group field-grow">
+                    <label for="newUserDisplayName">Display name</label>
+                    <input id="newUserDisplayName" type="text" placeholder="e.g., Budi Santoso" autocomplete="off" />
+                  </div>
+                  <div class="field-group field-medium">
+                    <label for="newUserPassword">Password</label>
+                    <input id="newUserPassword" type="password" required minlength="6" placeholder="Min. 6 chars" autocomplete="new-password" />
+                  </div>
+                  <div class="field-group field-medium">
+                    <label for="newUserRole">Role</label>
+                    <select id="newUserRole"></select>
+                  </div>
+                  <div class="form-actions-inline">
+                    <button type="submit" class="btn btn-primary">Create User</button>
+                  </div>
+                </div>
+              </form>
+            </section>
+
+            <section class="panel table-panel">
+              <div class="panel-header">
+                <h2>Registered Users</h2>
+                <button type="button" class="btn btn-outlined btn-sm" id="reloadUsersBtn">Refresh</button>
+              </div>
+              <div class="table-wrap">
+                <table class="data-table">
+                  <thead>
+                    <tr>
+                      <th>Username</th>
+                      <th>Display Name</th>
+                      <th>Role</th>
+                      <th>Today Usage</th>
+                      <th>Status</th>
+                      <th>Last Login</th>
+                      <th>Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody id="usersTableBody">
+                    <tr><td class="empty-cell" colspan="7">Loading users...</td></tr>
+                  </tbody>
+                </table>
+              </div>
+            </section>
+          </div>
+
+          <!-- IAM SUB-TAB 2: ROLES & ACCESS LIMITS -->
+          <div id="iamRolesPane" class="iam-pane hidden">
+            <section class="panel hidden" id="createRolePanel">
+              <div class="panel-header">
+                <h2>Create Custom Role</h2>
+                <span class="page-subtitle">Define permissions and limits (0 = unlimited)</span>
+              </div>
+              <form id="createRoleForm" class="scrape-form">
+                <div class="form-grid">
+                  <div class="field-group field-medium">
+                    <label for="newRoleName">Role Name</label>
+                    <input id="newRoleName" type="text" required placeholder="e.g., Sales Analyst" autocomplete="off" />
+                  </div>
+                  <div class="field-group field-grow">
+                    <label for="newRoleDesc">Description</label>
+                    <input id="newRoleDesc" type="text" placeholder="Short description of what this role can do" autocomplete="off" />
+                  </div>
+                </div>
+
+                <div class="role-editor-block">
+                  <div class="role-editor-label">Permissions</div>
+                  <div id="createRolePerms" class="perms-grid"></div>
+                </div>
+
+                <div class="role-editor-block">
+                  <div class="role-editor-label">Access Limits (0 = Unlimited)</div>
+                  <div class="limits-grid">
+                    <div class="field-group">
+                      <label for="newRoleMaxPlaces">Max Places / Scrape</label>
+                      <input id="newRoleMaxPlaces" type="number" min="0" value="20" />
+                    </div>
+                    <div class="field-group">
+                      <label for="newRoleMaxReviews">Max Reviews / Scrape</label>
+                      <input id="newRoleMaxReviews" type="number" min="0" value="30" />
+                    </div>
+                    <div class="field-group">
+                      <label for="newRoleDailyScrapes">Daily Scrapes</label>
+                      <input id="newRoleDailyScrapes" type="number" min="0" value="5" />
+                    </div>
+                    <div class="field-group">
+                      <label for="newRoleDailyStats">Daily Area Analyses</label>
+                      <input id="newRoleDailyStats" type="number" min="0" value="10" />
+                    </div>
+                  </div>
+                </div>
+
+                <div class="form-actions-inline">
+                  <button type="submit" class="btn btn-primary">Create Role</button>
+                </div>
+              </form>
+            </section>
+
+            <div id="rolesCardsGrid" class="roles-cards-grid"></div>
+          </div>
+        </div>
+      </main>
+    </div>
+  </div>
+
+  <script src="/vendor/leaflet/leaflet.js"></script>
+  <script type="module" src="/app.js"></script>
+</body>
+</html>
